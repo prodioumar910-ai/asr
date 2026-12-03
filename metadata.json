@@ -1,0 +1,6 @@
+{
+  "name": "ASR — L'Excellence Automobile",
+  "description": "ASR est spécialisé dans la vente de véhicules premium, notamment Mercedes-Benz, Toyota et 4x4 adaptés au marché africain.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
