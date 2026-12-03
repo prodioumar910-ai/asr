@@ -299,7 +299,7 @@ export function ThreeVehicleCanvas({
     renderer.domElement.style.width = '100%';
     renderer.domElement.style.height = '100%';
     renderer.domElement.style.display = 'block';
-    renderer.domElement.style.touchAction = 'none';
+    renderer.domElement.style.touchAction = mode === 'detail' ? 'none' : 'pan-y';
 
     container.appendChild(renderer.domElement);
 

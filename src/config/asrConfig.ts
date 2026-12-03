@@ -32,7 +32,8 @@ export interface VehicleListing {
  * Fichier MP4 original intégré sans perte de qualité.
  */
 export const ASR_VIDEO_CONFIG = {
-  src: '/assets/aistudio/Jeep_Wrangler_driving_forward_e4a2c138__1__94f9dc5d.mp4',
+  src: '/assets/aistudio/asr_hero_scrub.mp4',
+  fallbackSrc: '/assets/aistudio/Jeep_Wrangler_driving_forward_e4a2c138__1__94f9dc5d.mp4',
   fallbackPoster: '/src/assets/images/asr_hero_fallback_1796299394655.jpg',
   fallbackAlt: 'Jeep Wrangler Rubicon ASR avançant devant la concession ASR',
 };

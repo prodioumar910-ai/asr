@@ -14,10 +14,14 @@ export function HeroVideoSection({
   onOpenContact,
 }: HeroVideoSectionProps) {
   const containerRef = useRef<HTMLElement | null>(null);
+  const stickyRef = useRef<HTMLDivElement | null>(null);
   const videoRef = useRef<HTMLVideoElement | null>(null);
 
   const videoSources = useMemo(
-    () => [ASR_VIDEO_CONFIG.src].filter((item): item is string => Boolean(item)),
+    () =>
+      [ASR_VIDEO_CONFIG.src, ASR_VIDEO_CONFIG.fallbackSrc].filter((item): item is string =>
+        Boolean(item)
+      ),
     []
   );
 
@@ -51,7 +55,8 @@ export function HeroVideoSection({
       if (!container) return;
 
       const rect = container.getBoundingClientRect();
-      const maxScroll = Math.max(container.offsetHeight - window.innerHeight, 1);
+      const stickyHeight = stickyRef.current?.offsetHeight || window.innerHeight;
+      const maxScroll = Math.max(container.offsetHeight - stickyHeight, 1);
       const raw = -rect.top / maxScroll;
       const clamped = Math.max(0, Math.min(1, raw));
 
@@ -73,7 +78,7 @@ export function HeroVideoSection({
     };
   }, []);
 
-  // Video metadata & smooth requestAnimationFrame interpolation loop
+  // Video metadata, mobile decoder unlock & smooth requestAnimationFrame interpolation loop
   useEffect(() => {
     const video = videoRef.current;
     if (!video || allVideosFailed || !activeVideoSrc) {
@@ -83,8 +88,67 @@ export function HeroVideoSection({
     setVideoReady(false);
     durationRef.current = 0;
 
-    // Keep video strictly paused; timeline is driven exclusively by scroll
+    // Ensure mobile browsers treat video as inline & muted before priming decoder
+    video.muted = true;
+    video.defaultMuted = true;
+    video.setAttribute('playsinline', '');
+    video.setAttribute('webkit-playsinline', '');
+
+    let unlocked = false;
+    let priming = false;
+
+    const removeGestureListeners = () => {
+      window.removeEventListener('touchstart', onUserGesture);
+      window.removeEventListener('touchend', onUserGesture);
+      window.removeEventListener('pointerup', onUserGesture);
+      window.removeEventListener('click', onUserGesture);
+    };
+
+    const unlockMobileDecoder = () => {
+      if (unlocked || priming) return;
+      priming = true;
+      try {
+        const playPromise = video.play();
+        if (playPromise && typeof playPromise.then === 'function') {
+          playPromise
+            .then(() => {
+              video.pause();
+              unlocked = true;
+              priming = false;
+              removeGestureListeners();
+              if (Number.isFinite(video.duration) && video.duration > 0) {
+                durationRef.current = video.duration;
+                if (video.readyState >= 2) {
+                  setVideoReady(true);
+                }
+              }
+            })
+            .catch(() => {
+              priming = false;
+            });
+        } else {
+          priming = false;
+        }
+      } catch {
+        priming = false;
+      }
+    };
+
+    const onUserGesture = () => {
+      unlockMobileDecoder();
+    };
+
+    // Keep video strictly paused; prime once and retry on real user gesture if mobile blocks mount play()
     video.pause();
+    if (video.readyState === 0) {
+      video.load();
+    }
+    unlockMobileDecoder();
+
+    window.addEventListener('touchstart', onUserGesture, { passive: true });
+    window.addEventListener('touchend', onUserGesture, { passive: true });
+    window.addEventListener('pointerup', onUserGesture, { passive: true });
+    window.addEventListener('click', onUserGesture, { passive: true });
 
     const syncMetadataAndFirstFrame = () => {
       if (Number.isFinite(video.duration) && video.duration > 0) {
@@ -112,7 +176,9 @@ export function HeroVideoSection({
     const handleFrameDecoded = () => {
       if (Number.isFinite(video.duration) && video.duration > 0) {
         durationRef.current = video.duration;
-        setVideoReady(true);
+        if (video.readyState >= 2) {
+          setVideoReady(true);
+        }
       }
     };
 
@@ -140,7 +206,7 @@ export function HeroVideoSection({
 
         // Smooth exponential damping in both scroll directions
         currentTimeRef.current +=
-          (targetTimeRef.current - currentTimeRef.current) * (1 - Math.exp(-dt * 8));
+          (targetTimeRef.current - currentTimeRef.current) * (1 - Math.exp(-dt * 10));
 
         const safeTarget = Math.max(
           0,
@@ -148,9 +214,10 @@ export function HeroVideoSection({
         );
 
         const diff = Math.abs(video.currentTime - safeTarget);
-        const canInterruptSeek = now - lastSeekTimestampRef.current > 110;
+        const seekStalled = now - lastSeekTimestampRef.current > 900;
 
-        if (diff > 0.012 && (!video.seeking || canInterruptSeek)) {
+        // Only issue a seek when the decoder is idle (or recovered from a stall)
+        if (diff > 0.02 && (!video.seeking || seekStalled)) {
           try {
             video.currentTime = safeTarget;
             lastSeekTimestampRef.current = now;
@@ -167,6 +234,7 @@ export function HeroVideoSection({
 
     return () => {
       window.cancelAnimationFrame(rafId);
+      removeGestureListeners();
       video.removeEventListener('loadedmetadata', syncMetadataAndFirstFrame);
       video.removeEventListener('loadeddata', handleFrameDecoded);
       video.removeEventListener('canplay', handleFrameDecoded);
@@ -184,16 +252,19 @@ export function HeroVideoSection({
   };
 
   // Reveal the two large modern CTA buttons with a crisp cinematic animation at the end of the sequence
-  const showEndCtas = prefersReducedMotion || scrollProgress >= 0.72;
+  const showEndCtas = prefersReducedMotion || scrollProgress >= 0.65;
 
   return (
     <section
       id="accueil"
       ref={containerRef}
       aria-label="Expérience cinématique ASR"
-      className="relative h-[260vh] md:h-[340vh] w-full bg-white"
+      className="relative h-[195vh] md:h-[310vh] w-full bg-white"
     >
-      <div className="sticky top-0 h-screen w-full overflow-hidden bg-[#F5F7F9]">
+      <div
+        ref={stickyRef}
+        className="sticky top-0 h-[100dvh] w-full overflow-hidden bg-[#F5F7F9]"
+      >
         {/* Poster background visible only until video frame decodes or if video fails */}
         {(!videoReady || allVideosFailed) && (
           <ResilientImage

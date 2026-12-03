@@ -79,7 +79,7 @@ export default function App() {
           <div className="relative">
             <div
               aria-hidden="true"
-              className="sticky top-0 h-screen w-full overflow-hidden pointer-events-none select-none z-0"
+              className="sticky top-0 h-[100dvh] w-full overflow-hidden pointer-events-none select-none z-0"
             >
               <img
                 src={ASR_EDITORIAL_IMAGES.glassBackground}
@@ -90,7 +90,7 @@ export default function App() {
               <div className="absolute inset-0 bg-white/45" />
             </div>
 
-            <div className="relative z-10 -mt-[100vh]">
+            <div className="relative z-10 -mt-[100dvh]">
               <SectionTransition fromLabel="01 · ACCUEIL" toLabel="02 · À PROPOS" />
 
               {/* SECTION 02 — À PROPOS D'ASR */}
